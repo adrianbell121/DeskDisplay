@@ -3,7 +3,7 @@
   const I=typeof module!=='undefined'&&module.exports?require('./island-assets.js'):root.IslandAssets;
   const borderDefaults=Object.freeze({
     time_border_inner_gap:2,time_border_width:1,time_border_outer_gap:1,
-    time_border_chamfer:2,time_border_color:'#94e780',time_border_pixels:''
+    time_border_chamfer:2,time_border_pixels:''
   });
   let config=typeof module!=='undefined'&&module.exports?require('../cellular-automata-config.json'):null;
   function validBorderPixels(value){
@@ -17,7 +17,6 @@
     const dimensions=['time_border_inner_gap','time_border_width','time_border_outer_gap','time_border_chamfer'];
     if(dimensions.some(key=>!Number.isInteger(value[key])||value[key]<0||value[key]>7)||
        value.time_border_inner_gap+value.time_border_width+value.time_border_outer_gap>7||
-       typeof value.time_border_color!=='string'||!/^#[0-9a-f]{6}$/i.test(value.time_border_color)||
        !validBorderPixels(value.time_border_pixels))throw new Error('Invalid clock overlay border settings');
     config=value;
   }
@@ -46,7 +45,9 @@
     return cells;
   }
   function clockFrames(date){
-    const frames=[clockCells(date)],state={cells:frames[0]};
+    const cells=clockCells(date);
+    for(let y=18;y<=44;y++)for(let x=0;x<64;x++)if(borderPixel(x,y,config)===2)cells[y*64+x]=1;
+    const frames=[cells],state={cells};
     for(let i=1;i<=config.time_reverse_frames;i++){step(state);frames.push(state.cells);}
     return frames;
   }
@@ -100,13 +101,14 @@
     }
     if(seconds-state.seconds>=config.update_ms/1000){step(state);state.seconds=seconds;}
     if(state.pending&&(Math.floor(state.overlayAt/60000)<minute/60000||Math.floor(state.overlayAt/60000)>minute/60000+1)){state.pending=false;state.overlayAt=-1;}
+    if(state.pending&&state.frameConfig!==config){state.frames=clockFrames(new Date(state.overlayAt));state.frameConfig=config;}
     if(state.pending&&wall>=state.overlayAt+config.time_hold_seconds*1000){merge(state,state.frames[0],seconds);state.pending=false;}
     let next=target(wall);
     if(next<0&&initial)next=wall;
     else if(next<0&&changed&&state.overlayAt!==minute)next=minute;
     if(next>=0&&next!==state.overlayAt){
       if(state.pending)merge(state,state.frames[0],seconds);
-      state.frames=clockFrames(new Date(next));state.overlayAt=next;state.pending=true;
+      state.frames=clockFrames(new Date(next));state.frameConfig=config;state.overlayAt=next;state.pending=true;
     }
     if(state.pending&&wall>=state.overlayAt+config.time_hold_seconds*1000){merge(state,state.frames[0],seconds);state.pending=false;}
     if(config.switch_engine_spawn_seconds&&seconds-state.spawnedAt>=config.switch_engine_spawn_seconds){
@@ -114,11 +116,12 @@
     }
     age(state,seconds);
   }
-  function cellColor(x,y,ageSeconds){
-    const p=config.gradient==='horizontal'?x/63:config.gradient==='vertical'?y/63:config.gradient==='both'?(x+y)/126:0;
-    const a=parseInt(config.color.slice(1),16),b=parseInt(config.gradient_end_color.slice(1),16);
-    const light=Math.max(0,Math.min(1,1-(ageSeconds-config.fade_after_seconds)/config.fade_duration_seconds));
-    const rgb=[16,8,0].map(shift=>Math.floor(Math.floor(((a>>shift)&255)*(1-p)+((b>>shift)&255)*p)*light));
+  function cellColor(x,y,ageSeconds,settings=config){
+    const position=settings.gradient==='horizontal'?x:settings.gradient==='vertical'?y:settings.gradient==='both'?x+y:0;
+    const extent=settings.gradient==='both'?126:63;
+    const a=parseInt(settings.color.slice(1),16),b=parseInt(settings.gradient_end_color.slice(1),16);
+    const light=Math.max(0,Math.min(1,1-(ageSeconds-settings.fade_after_seconds)/settings.fade_duration_seconds));
+    const rgb=[16,8,0].map(shift=>Math.floor(Math.floor((((a>>shift)&255)*(extent-position)+((b>>shift)&255)*position)/extent)*light));
     return panelColor(rgb);
   }
   function panelColor([r,g,b]){return [Math.round((r>>3)*255/31),Math.round((g>>2)*255/63),Math.round((b>>3)*255/31),255];}
@@ -127,15 +130,11 @@
     if(!state||seconds<state.seconds){state=create();state.seconds=seconds;states.set(w,state);}
     advance(state,seconds,date);
     const top=overlay(state,date);
-    const borderRgb=parseInt(config.time_border_color.slice(1),16);
-    const borderColor=panelColor([borderRgb>>16,(borderRgb>>8)&255,borderRgb&255]);
     const out=new Uint8ClampedArray(w.w*w.h*4);
     for(let y=0;y<w.h;y++)for(let x=0;x<w.w;x++){
       const sx=Math.floor((x+.5)*64/w.w),sy=Math.floor((y+.5)*64/w.h),i=sy*64+sx,offset=(y*w.w+x)*4;
-      const shade=top?borderPixel(sx,sy,config):0;
-      if(top?.[i]&&clockContains(sx,sy))out.set(cellColor(sx,sy,0),offset);
-      else if(shade===2)out.set(borderColor,offset);
-      else if(shade===1)out[offset+3]=255;
+      if(top?.[i])out.set(cellColor(sx,sy,0),offset);
+      else if(top&&borderPixel(sx,sy,config))out[offset+3]=255;
       else if(state.cells[i])out.set(cellColor(sx,sy,seconds+1-state.born[i]),offset);
     }
     return out;

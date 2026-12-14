@@ -15,6 +15,7 @@ static unsigned revision;
 static cJSON *saved;
 #define CONFIG_MAX_BYTES 16384
 void animation_config_defaults(void){animation_values=defaults;}
+unsigned animation_config_revision(void){return revision;}
 
 static cJSON *container(cJSON *root,const field_t *f){cJSON *g=cJSON_GetObjectItemCaseSensitive(root,f->group);return f->section[0]?cJSON_GetObjectItemCaseSensitive(g,f->section):g;}
 static bool simulation_settings_changed(cJSON *config){
@@ -28,6 +29,7 @@ static bool simulation_settings_changed(cJSON *config){
 }
 static bool decode(cJSON *config,animation_values_t *out){
  *out=defaults;
+ cJSON_DeleteItemFromObjectCaseSensitive(cJSON_GetObjectItemCaseSensitive(config,"cellular"),"time_border_color");
  for(unsigned i=0;i<sizeof(fields)/sizeof(*fields);i++){
   const field_t *f=&fields[i];
   cJSON *group=container(config,f),*v=cJSON_GetObjectItemCaseSensitive(group,f->key);

@@ -28,7 +28,8 @@ test('older animation files get the border defaults while custom masks round-tri
  const oldCellular=openConfig({update_ms:250},before,'cellular',schema);
  assert.deepEqual(oldCellular.cellular,{...C.borderDefaults,update_ms:250});
  before.cellular.time_border_pixels=paintStroke(before.cellular,point,point,'2');
- assert.deepEqual(openConfig(JSON.parse(JSON.stringify(before)),borderConfig(),'cellular',schema),before);
+ const legacy=JSON.parse(JSON.stringify(before));legacy.cellular.time_border_color='#ff0000';
+ assert.deepEqual(openConfig(legacy,borderConfig(),'cellular',schema),before);
 });
 
 test('fast brush strokes paint contiguous pixels and preserve the clock and nearby automatic pixels',()=>{

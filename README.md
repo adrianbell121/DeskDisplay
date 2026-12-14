@@ -52,12 +52,12 @@ speaker test. Close the serial monitor before another task uses the USB port.
   Diagnostics shows the Wi-Fi IP (or OFFLINE), uptime, saved weather location ZIP,
   and live HH:MM:SS AM/PM. An unavailable ZIP displays -----; leading zeros are kept.
   Without a saved scene, the built-in Island face is used. The game advances every
-  250 ms. The time overlay reverses into the next minute, holds five seconds, then
-  merges into the continuously running game. While the overlay is visible, it has a
+  250 ms. The time and its border form together in reverse, hold five seconds, then
+  merge into the continuously running game using the same cell gradient. The completed overlay has a
   two-pixel blank inner gap, a one-pixel colored outline with 45° corners, and a
   one-pixel blank outer gap. In the board dashboard, open **Animation settings →
   Cellular automata / Reverse Life clock → Clock overlay border** to adjust the
-  gaps, width, chamfer, and color or paint individual pixels. Use **Save to board**
+  gaps, width, and chamfer or paint individual pixels. Use **Save to board**
   to keep the design across restarts. The grid clears every quarter
   hour. Old cells fade after 30 seconds and expire at 150 seconds. Timing and colors
   are in `cellular-automata-config.json` (rebuild/flash after editing).

@@ -100,7 +100,7 @@ test('the base also keeps advancing throughout the reverse animation',()=>{
 test('incoming frames use the next hour, AM/PM and date at midnight',()=>{
   for(const [h,m]of [[11,59],[12,59],[23,59]]){
     const date=new Date(2026,10,9,h,m,56),s=C.create();C.advance(s,0,date);
-    const next=new Date(date.getTime()+4000);assert.deepEqual(s.frames[0],C.clockCells(next));
+    const next=new Date(date.getTime()+4000);assert.deepEqual(s.frames[0],C.clockFrames(next)[0]);
   }
 });
 
@@ -116,7 +116,7 @@ test('zero reverse frames disables the lead-in and zero hold merges immediately'
   try{
     C.configure({...standard,time_reverse_frames:0,time_hold_seconds:0});
     const s=C.create(),date=new Date(2026,10,9,12,34);C.advance(s,0,date);
-    assert.equal(C.overlay(s,date),null);assert.deepEqual(s.cells,C.clockCells(date));
+    assert.equal(C.overlay(s,date),null);assert.deepEqual(s.cells,C.clockFrames(date)[0]);
     assert.equal(C.target(date.getTime()+59999),-1);
   }finally{C.configure(standard);}
 });
@@ -133,7 +133,7 @@ test('clock overlay has an opaque backing without permanently hiding the game',(
   const released=C.raster(w,5,new Date(date.getTime()+5000));
   const gap=mask.findIndex((v,i)=>!v&&i%64>=7&&i%64<56&&Math.floor(i/64)>=25&&Math.floor(i/64)<38);
   assert.equal(released[gap*4+3],0,'Backing disappears after the overlay merges');
-  assert.equal(released[(22*64+30)*4+3],0,'Border disappears after the overlay merges');
+  assert.deepEqual([...released.slice((22*64+30)*4,(22*64+31)*4)],C.cellColor(30,22,0),'Border survives as a live game cell');
 });
 
 test('automatic border has two blank pixels inside, a one-pixel diagonal stroke and one blank pixel outside',()=>{
@@ -151,13 +151,39 @@ test('custom border colors, blanks and revealed pixels use the full-resolution p
   pixels[20]='2';pixels[21]='1';pixels[22]='0';pixels[(25-18)*64+7]='2';
   const w=S.cellularAutomata().widgets[0],date=new Date(2026,10,9,12,34);
   try{
-    C.configure({...standard,time_border_color:'#ff0000',time_border_pixels:pixels.join('')});
+    C.configure({...standard,color:'#ff0000',gradient_end_color:'#0000ff',gradient:'horizontal',time_border_pixels:pixels.join('')});
     const frame=C.raster(w,0,date),color=(x,y)=>[...frame.slice((y*64+x)*4,(y*64+x)*4+4)];
-    assert.deepEqual(color(20,18),[255,0,0,255]);
+    assert.deepEqual(color(20,18),C.cellColor(20,18,0));
     assert.deepEqual(color(21,18),[0,0,0,255]);
     assert.deepEqual(color(22,18),[0,0,0,0]);
     assert.equal(C.borderPixel(7,25,{...standard,time_border_pixels:pixels.join('')}),1);
     assert.deepEqual(color(30,22),[0,0,0,0],'Painting replaces the generated outline');
+  }finally{C.configure(standard);}
+});
+
+test('painted live cells evolve with the digits, use the gradient during reverse, and merge as fresh cells',()=>{
+  const pixels=Array(64*27).fill('0');
+  pixels[1]=pixels[2]=pixels[3]='2';pixels[64+2]='1';
+  const w=S.cellularAutomata().widgets[0],date=new Date(2026,10,9,12,34);
+  const y18=18*64,at=(x,y)=>(y*64+x)*4;
+  try{
+    C.configure({...standard,time_border_pixels:pixels.join('')});
+    const frames=C.clockFrames(date),forward={cells:frames[0]};
+    C.step(forward);assert.deepEqual(frames[1],forward.cells);
+    assert.deepEqual([...frames[0].slice(y18,y18+5)],[0,1,1,1,0]);
+    assert.equal(frames[1][17*64+2],1);
+    const reverse=C.raster(w,0,new Date(date.getTime()-500));
+    for(const y of [17,18,19])assert.deepEqual([...reverse.slice(at(2,y),at(2,y)+4)],C.cellColor(2,y,0));
+    assert.deepEqual([...reverse.slice(at(1,18),at(1,18)+4)],[0,0,0,255]);
+
+    const state=C.create();C.advance(state,0,date);
+    pixels[1]='0';pixels[5]='2';
+    C.configure({...standard,time_border_pixels:pixels.join('')});
+    C.advance(state,5,new Date(date.getTime()+5000));
+    assert.equal(state.cells[y18+1],0,'Use the latest saved painting at merge');
+    assert.equal(state.cells[y18+2],1);assert.equal(state.born[y18+2],6);
+    assert.equal(state.cells[y18+5],1);assert.equal(state.born[y18+5],6);
+    assert.equal(state.cells[19*64+2],0,'Blank backing never becomes a cell');
   }finally{C.configure(standard);}
 });
 
@@ -183,7 +209,7 @@ test('config supports solid, horizontal, vertical and two-axis gradients',()=>{
 
 test('config rejects invalid timing, clear intervals and color values',()=>{
   const original=require('../cellular-automata-config.json');
-  for(const change of [{time_reverse_frames:-1},{time_reverse_frames:121},{time_reverse_frames:120,update_ms:60000},{update_ms:0},{fade_duration_seconds:0},{clear_every_minutes:7},{color:'green'},{gradient:'diagonal'},{switch_engine_spawn_seconds:-1},{switch_engine_spawn_seconds:86401},{switch_engine_spawn_seconds:1.5},{switch_engine_spawn_seconds:true},{time_border_width:7},{time_border_color:'red'},{time_border_chamfer:8},{time_border_pixels:'2'.repeat(1727)},{time_border_pixels:'2'.repeat(1727)+'3'}])assert.throws(()=>C.configure({...original,...change}),/Invalid|fit within/);
+  for(const change of [{time_reverse_frames:-1},{time_reverse_frames:121},{time_reverse_frames:120,update_ms:60000},{update_ms:0},{fade_duration_seconds:0},{clear_every_minutes:7},{color:'green'},{gradient:'diagonal'},{switch_engine_spawn_seconds:-1},{switch_engine_spawn_seconds:86401},{switch_engine_spawn_seconds:1.5},{switch_engine_spawn_seconds:true},{time_border_width:7},{time_border_chamfer:8},{time_border_pixels:'2'.repeat(1727)},{time_border_pixels:'2'.repeat(1727)+'3'}])assert.throws(()=>C.configure({...original,...change}),/Invalid|fit within/);
 });
 
 test('scene stays procedural on upload and rejects unsupported movement',()=>{

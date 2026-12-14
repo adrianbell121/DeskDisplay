@@ -8,6 +8,7 @@ typedef struct {
     uint64_t cells[64];
     int64_t born[4096];
     int64_t minute_ms, updated_ms, overlay_at_ms, spawned_ms;
+    unsigned overlay_revision;
     bool overlay_pending;
     uint64_t frames[][64];
 } cellular_automata_t;
@@ -60,6 +61,14 @@ static inline void cellular_automata_clock(uint64_t rows[64],const uint64_t cloc
 {
     memset(rows,0,64*sizeof(*rows));
     for(unsigned y=0;y<13;y++)rows[CELLULAR_CLOCK_TOP+y]=clock[y]<<CELLULAR_CLOCK_LEFT;
+}
+
+static inline void cellular_automata_add_border(uint64_t rows[64],int inner,int width,int outer,int chamfer,const char *painted)
+{
+    for(int y=CELLULAR_BORDER_TOP;y<=CELLULAR_BORDER_BOTTOM;y++)for(int x=0;x<64;x++){
+        if(cellular_automata_border_pixel(x,y,inner,width,outer,chamfer,painted)==CELLULAR_BORDER_COLOR)
+            rows[y]|=UINT64_C(1)<<x;
+    }
 }
 
 static inline void cellular_automata_merge(cellular_automata_t *s,const uint64_t overlay[64],int64_t now_ms)

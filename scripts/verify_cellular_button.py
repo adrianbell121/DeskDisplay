@@ -27,13 +27,12 @@ def capture(link):
 def clock_frames(local):
     code="""
 const C=require('./preview/cellular-automata.js'),[h,m]=process.argv.slice(1).map(Number);
+C.configure(JSON.parse(require('node:fs').readFileSync(0,'utf8')));
 console.log(JSON.stringify(C.clockFrames(new Date(2026,0,1,h,m)).map(frame=>
-    Array.from(frame.keys()).filter(i=>{
-        const x=i%64,y=Math.floor(i/64);
-        return frame[i]&&x>=7&&x<=55&&y>=25&&y<=37;
-    }))));
+    Array.from(frame.keys()).filter(i=>frame[i]))));
 """
-    return json.loads(subprocess.run(['node','-e',code,str(local.hour),str(local.minute)],cwd=ROOT,check=True,capture_output=True,text=True).stdout)
+    return json.loads(subprocess.run(['node','-e',code,str(local.hour),str(local.minute)],cwd=ROOT,
+                                     input=json.dumps(CONFIG),check=True,capture_output=True,text=True).stdout)
 
 def raw_cells(rows):return [int(row[i:i+4],16) for row in rows for i in range(0,256,4)]
 
@@ -59,6 +58,7 @@ def main():
         print('Backed up the saved Island workspace and captured the current display.');return
     before=json.loads((OUT/'before-status.json').read_text(encoding='utf-8'))
     workspace=json.loads((OUT/'before-workspace.json').read_text(encoding='utf-8'))
+    CONFIG.update(get('animation-config')['config']['cellular'])
     after=get('status');assert after['sceneCrc']==after['savedSceneCrc']==before['savedSceneCrc'],(before,after)
     assert get('workspace')==workspace,'Saved Island workspace changed'
     with connect(args.port) as link:

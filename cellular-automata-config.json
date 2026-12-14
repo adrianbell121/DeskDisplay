@@ -2,7 +2,7 @@
   "_comments": {
     "_usage": "Shared BOARD FIRMWARE and browser preview configuration. Use the board dashboard Animation settings to save live changes without reflashing. This file supplies firmware defaults. _comments contains documentation, not settings.",
     "update_ms": "Integer 1..60000 milliseconds between generations. Smaller = faster. Examples: 250 = about 4 generations/second; 500 = about 2.",
-    "time_hold_seconds": "Integer 0..59 seconds the completed clock stays fixed as a separate overlay after the minute changes. The game underneath never pauses. Afterwards live clock pixels merge into the game without erasing underlying cells.",
+    "time_hold_seconds": "Integer 0..59 seconds the completed clock stays fixed as a separate overlay after the minute changes. The game underneath never pauses. Afterwards live clock and border cells merge into the game without erasing underlying cells.",
     "clear_every_minutes": "Allowed integers: 1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 30, 60. Clear the underlying game at these minute boundaries, independently of the overlay. 15 = :00/:15/:30/:45; 30 = :00/:30; 60 = :00.",
     "fade_after_seconds": "Integer 0..86400 seconds a game cell must remain continuously alive before dimming. 0 = fade immediately. Death/rebirth resets age; merging the time starts new ages only for previously dead cells.",
     "fade_duration_seconds": "Integer 1..86400 seconds to fade from full brightness to black, then remove the cell from the simulation. Total lifetime = fade_after_seconds + fade_duration_seconds.",
@@ -15,8 +15,7 @@
     "time_border_width": "Thickness of the colored outline in pixels. Set to 0 to hide the automatic outline.",
     "time_border_outer_gap": "Blank pixels between the outline and the visible game cells.",
     "time_border_chamfer": "Size of the diagonal corner cut in pixels. Set to 0 for square corners.",
-    "time_border_color": "Color of the automatic outline and pixels painted with the border brush.",
-    "time_border_pixels": "Paint pixels around the time. Each pixel can show the game, an opaque blank, or the border color.",
+    "time_border_pixels": "Paint pixels around the time. Each pixel can show the game, an opaque blank, or a live cell using the clock gradient.",
     "reverse_life_clock": "The separate Reverse Life clock uses update_ms, time_hold_seconds, color, gradient and gradient_end_color. Each minute it holds the completed time, clears, and plays ceil((60000 - hold_seconds * 1000) / update_ms) forward Life generations of the NEXT time in reverse. The final clock lands on the minute boundary. No random seeds, merging, aging, or quarter-hour clears apply to this face. Opening it partway through a minute joins the current sequence."
   },
   "update_ms": 250,
@@ -33,6 +32,5 @@
   "time_border_width": 1,
   "time_border_outer_gap": 1,
   "time_border_chamfer": 2,
-  "time_border_color": "#94e780",
   "time_border_pixels": ""
 }

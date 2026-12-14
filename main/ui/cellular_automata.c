@@ -1,4 +1,5 @@
 #include "cellular_automata.h"
+#include "animation_config.h"
 #include "reverse_clock.h"
 #include "esp_heap_caps.h"
 #include "esp_random.h"
@@ -22,11 +23,13 @@ static bool clock_mask(uint64_t rows[64],int64_t target_ms)
 static bool prepare_time(cellular_automata_t *s,int64_t target_ms)
 {
     if(!clock_mask(s->frames[0],target_ms))return false;
+    cellular_automata_add_border(s->frames[0],CA_TIME_BORDER_INNER_GAP,CA_TIME_BORDER_WIDTH,
+        CA_TIME_BORDER_OUTER_GAP,CA_TIME_BORDER_CHAMFER,CA_TIME_BORDER_PIXELS);
     // Play this forward history backwards; Life itself has no unique inverse.
     for(unsigned i=1;i<=CA_TIME_REVERSE_FRAMES;i++){
         memcpy(s->frames[i],s->frames[i-1],sizeof(s->frames[i]));cellular_automata_step_rows(s->frames[i]);
     }
-    s->overlay_at_ms=target_ms;s->overlay_pending=true;return true;
+    s->overlay_at_ms=target_ms;s->overlay_revision=animation_config_revision();s->overlay_pending=true;return true;
 }
 
 void reverse_clock_render(reverse_clock_t **state,uint16_t *pixels,bool valid,int64_t wall_ms)
@@ -84,6 +87,7 @@ void cellular_automata_render(cellular_automata_t **state, uint16_t *pixels,
     if(!valid){s->overlay_pending=false;s->overlay_at_ms=-1;}
     else{
         if(s->overlay_pending&&(s->overlay_at_ms/60000<minute_ms/60000||s->overlay_at_ms/60000>minute_ms/60000+1)){s->overlay_pending=false;s->overlay_at_ms=-1;}
+        if(s->overlay_pending&&s->overlay_revision!=animation_config_revision())prepare_time(s,s->overlay_at_ms);
         if(s->overlay_pending&&wall_ms>=s->overlay_at_ms+CA_TIME_HOLD_SECONDS*1000LL){
             cellular_automata_merge(s,s->frames[0],now_ms);s->overlay_pending=false;
         }
@@ -107,13 +111,11 @@ void cellular_automata_render(cellular_automata_t **state, uint16_t *pixels,
         unsigned frame = cellular_automata_frame(wall_ms,s->overlay_at_ms,CA_TIME_REVERSE_FRAMES,CA_UPDATE_MS);
         overlay = s->frames[frame];
     }
-    const uint32_t rgb = CA_TIME_BORDER_COLOR;
-    const uint16_t border_color = ((rgb >> 8) & 0xf800) | ((rgb >> 5) & 0x7e0) | ((rgb >> 3) & 31);
     for(unsigned dy=0;dy<h;dy++)for(unsigned dx=0;dx<w;dx++){
         int tx=x+(int)dx,ty=y+(int)dy;unsigned sx=(2*dx+1)*64/(2*w),sy=(2*dy+1)*64/(2*h);
         if((unsigned)tx>=64||(unsigned)ty>=64)continue;
         if (overlay) {
-            if (((overlay[sy] >> sx) & 1) && cellular_automata_clock_contains(sx, sy)) {
+            if ((overlay[sy] >> sx) & 1) {
                 pixels[ty*64+tx] = cell_color(sx, sy, 0);
                 continue;
             }
@@ -121,7 +123,7 @@ void cellular_automata_render(cellular_automata_t **state, uint16_t *pixels,
                 CA_TIME_BORDER_INNER_GAP, CA_TIME_BORDER_WIDTH, CA_TIME_BORDER_OUTER_GAP,
                 CA_TIME_BORDER_CHAMFER, CA_TIME_BORDER_PIXELS);
             if (border != CELLULAR_BORDER_GAME) {
-                pixels[ty*64+tx] = border == CELLULAR_BORDER_COLOR ? border_color : 0;
+                pixels[ty*64+tx] = 0;
                 continue;
             }
         }

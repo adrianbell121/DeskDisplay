@@ -45,6 +45,13 @@ static void test_clock_border(void)
     assert(cellular_automata_border_pixel(31,22,2,1,1,2,painted)==CELLULAR_BORDER_GAME);
     assert(cellular_automata_border_pixel(31,25,2,1,1,2,painted)==CELLULAR_BORDER_BLANK);
     assert(cellular_automata_border_pixel(0,17,2,1,1,2,painted)==CELLULAR_BORDER_GAME);
+    painted[1]=painted[2]='2';
+    uint64_t seed[64]={0},next[64];
+    seed[25]=UINT64_C(1)<<7;
+    cellular_automata_add_border(seed,2,1,1,2,painted);
+    assert(seed[18]==7&&seed[44]==0&&seed[25]==UINT64_C(1)<<7);
+    memcpy(next,seed,sizeof(seed));cellular_automata_step_rows(next);
+    assert(next[17]==2&&next[18]==2&&next[19]==2);
 }
 
 int main(void)

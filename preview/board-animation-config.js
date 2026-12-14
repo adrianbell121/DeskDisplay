@@ -9,7 +9,6 @@ const borderLabels={
  time_border_width:'Border width (px)',
  time_border_outer_gap:'Outer blank gap (px)',
  time_border_chamfer:'Corner chamfer (px)',
- time_border_color:'Border color',
 };
 
 function paintStroke(settings,from,to,brush){
@@ -53,6 +52,9 @@ function openConfig(raw,current,group,fields){
  }
  const defaults=Object.fromEntries(fields.filter(f=>f.group==='cellular'&&Object.hasOwn(f,'default')).map(f=>[f.key,f.default]));
  if(config.cellular&&Object.keys(defaults).length)config={...config,cellular:{...defaults,...config.cellular}};
+ if(config.cellular&&Object.hasOwn(config.cellular,'time_border_color')){
+  const cellular={...config.cellular};delete cellular.time_border_color;config={...config,cellular};
+ }
  return validate(config,fields);
 }
 if(commonJS){module.exports={validate,openConfig,paintStroke};return;}
@@ -65,10 +67,10 @@ panel.innerHTML=`<details open>
  <div id="animation-fields" class="animation-fields"></div>
  <section id="clock-border-editor" hidden>
   <h3>Clock overlay border</h3>
-  <p>Shown around the time on the Cellular automata face.</p>
+  <p>The border forms with the clock, uses its gradient, and joins the game when the hold ends.</p>
   <div id="clock-border-fields" class="animation-fields"></div>
   <div id="clock-border-tools">
-   <button type="button" data-brush="2" aria-pressed="true">Border color</button>
+   <button type="button" data-brush="2" aria-pressed="true">Live cell</button>
    <button type="button" data-brush="1" aria-pressed="false">Blank</button>
    <button type="button" data-brush="0" aria-pressed="false">Reveal game</button>
    <button type="button" id="clock-border-clear">Clear border</button>
@@ -96,7 +98,10 @@ function drawBorder(){
  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
   const pixel=C.borderPixel(x,y+top,settings);
   const game=(x*x*3+y*y*7+x*y)%41<9?'#34513d':'#15231b';
-  ctx.fillStyle=sampleClock[(y+top)*width+x]?settings.color:pixel===2?settings.time_border_color:pixel===1?'#000000':game;
+  if(sampleClock[(y+top)*width+x]||pixel===2){
+   const [r,g,b]=C.cellColor(x,y+top,0,settings);
+   ctx.fillStyle=`rgb(${r}, ${g}, ${b})`;
+  }else ctx.fillStyle=pixel===1?'#000000':game;
   ctx.fillRect(x*10,y*10,10,10);
  }
  ctx.strokeStyle='#ffffff18';ctx.lineWidth=1;ctx.beginPath();
@@ -107,7 +112,7 @@ function drawBorder(){
  const custom=!!settings.time_border_pixels;
  $('clock-border-mode').textContent=custom?'Painted border. Spacing and chamfer apply to the automatic border.':'Automatic border. Painting starts from this design.';
  $('clock-border-auto').disabled=!custom;
- editor.style.setProperty('--clock-border-ink',settings.time_border_color);
+ editor.style.setProperty('--clock-border-ink',settings.color);
 }
 function setPattern(pattern){
  const settings=data.config.cellular;
@@ -150,7 +155,7 @@ grid.onkeydown=e=>{
   drawBorder();
  }else return;
  const pixel=C.borderPixel(cursor.x,cursor.y+top,data.config.cellular);
- $('clock-border-position').textContent=`Column ${cursor.x+1}, row ${cursor.y+1}. ${inClock(cursor.x,cursor.y)?'Clock area':['Game','Blank','Border color'][pixel]}.`;
+ $('clock-border-position').textContent=`Column ${cursor.x+1}, row ${cursor.y+1}. ${inClock(cursor.x,cursor.y)?'Clock area':['Game','Blank','Live cell'][pixel]}.`;
 };
 function section(f){return f.group==='fun'?f.section:f.group;}
 function value(f){return f.section?data.config[f.group][f.section]:data.config[f.group];}
@@ -166,7 +171,7 @@ function render(){
   if(f.kind==='enum')for(const choice of f.choices)input.add(new Option(choice,choice));
   else{input.required=true;input.type=f.kind==='color'?'color':'number';if(f.kind!=='color'){input.min=f.min;input.max=f.max;input.step=f.kind==='integer'?'1':'any';}}
   input.value=f.kind==='number'?Number(Number(value(f)[f.key]).toPrecision(7)):value(f)[f.key];input.setAttribute('aria-label',name);
-  input.oninput=()=>{value(f)[f.key]=input.type==='number'?input.valueAsNumber:input.value;changed();if(isBorder||f.key==='color')drawBorder();};
+  input.oninput=()=>{value(f)[f.key]=input.type==='number'?input.valueAsNumber:input.value;changed();if(isBorder||['color','gradient','gradient_end_color'].includes(f.key))drawBorder();};
   label.append(input);const hint=document.createElement('small');hint.textContent=f.help||(['integer','number'].includes(f.kind)?`${f.min}–${f.max}`:'');label.append(hint);(isBorder?borderFields:fields).append(label);inputs.set(f.key,input);
  }
  drawBorder();

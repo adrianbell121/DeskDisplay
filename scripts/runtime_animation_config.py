@@ -13,7 +13,7 @@ CELLULAR_INTEGERS = {
     'fade_duration_seconds': (1, 86400), 'switch_engine_spawn_seconds': (0, 86400),
     **dict.fromkeys((*BORDER_PADDING, 'time_border_chamfer'), (0, BORDER_PADDING_MAX)),
 }
-CELLULAR_COLORS = ('color', 'gradient_end_color', 'time_border_color')
+CELLULAR_COLORS = ('color', 'gradient_end_color')
 CELLULAR_GRADIENTS = ('none', 'horizontal', 'vertical', 'both')
 
 def generate(root, destination, cellular, boids, fun):
