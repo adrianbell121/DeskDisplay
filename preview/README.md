@@ -39,6 +39,12 @@ It does not open, enumerate, probe, or flash a board on startup.
 
 ## Library page
 
+**Neon Flock, Lava Lounge, Warp Drive, Jellyfish Disco, and Firework Party** are
+live animation presets with independently editable clocks. Their colors and
+motion use `boids-config.json` and `fun-faces-config.json`. Reload Studio after
+editing; rebuild and flash to apply settings on the board. See the
+[playful faces guide](../docs/playful-faces.md) for controls and deployment.
+
 **Cellular automata** runs continuously beneath an independent time overlay.
 The incoming Island-style clock is evolved forward for `time_reverse_frames`
 generations; that history plays backwards before the minute changes, finishing

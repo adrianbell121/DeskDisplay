@@ -21,7 +21,7 @@ JOBS = {}
 JOBS_LOCK = threading.Lock()
 USB_LOCK = threading.Lock()
 AI_LOCK = threading.Lock()
-AI_TYPES = "clock date seconds text box ellipse wave boat palm bird orbit rain mountains moon flower fireflies sprite weather forecast calendar island weatherSun weatherClouds weatherRain weatherSnow weatherLightning minuteBird".split()
+AI_TYPES = "clock date seconds text box ellipse wave boat palm bird orbit rain mountains moon flower fireflies sprite weather forecast calendar island weatherSun weatherClouds weatherRain weatherSnow weatherLightning minuteBird cellularAutomata boids lava warp jellyfish fireworks".split()
 
 
 def ai_prompt(body):
@@ -45,6 +45,7 @@ def ai_prompt(body):
         "Scene weather effects use weatherSun, weatherClouds, weatherRain, weatherSnow, weatherLightning. Preserve face.weather configuration in variations; these live effects run in the dashboard and cannot deploy to the board yet. "
         "Island elements use type island and islandPart 0 clock, 1 date, 2 sea, 3..5 waves, 6 shore, 7..8 palms, 9 boat, 10..11 birds. Preserve islandPart, original geometry, speed 1, and effect none when varying an existing Island face. "
         "clock/date/seconds are live data and must use effect none for USB deployment. "
+        "boids/lava/warp/jellyfish/fireworks are live opaque animation backgrounds configured in boids-config.json or fun-faces-config.json; use speed 1, effect none and no keyframes. Add a separate clock layer on top. "
         "dateFormat supports YYYY MM DD MMM ddd and [literal words]. binding links a widget to clock.date, weather.current, weather.forecast, calendar.events, weather.tempF or weather.precipProbability; use none for static visuals. "
         "Weather and calendar currently use sample data, never claim they are connected. Animation tracks have duration 1..16, loop, easing linear/smooth/step and up to 32 keys {t,x,y,scale,opacity} with positions as offsets. "
         "For widget requests, return reusable widgets and face null. For face/variation requests, return a new face "
@@ -108,6 +109,14 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
         if not self.allowed_host():
             return self.send_json({"error": "Loopback host required"}, 403)
+        if self.path == '/api/animation-config':
+            from animation_config_store import read
+            try:return self.send_json(read())
+            except (ValueError,OSError) as error:return self.send_json({'error':str(error)},400)
+        if self.path in ('/boids-config.json','/fun-faces-config.json'):
+            from pack_dashboard import boids_config,fun_config
+            try:return self.send_json((boids_config if self.path=='/boids-config.json' else fun_config)(ROOT))
+            except (ValueError,OSError) as error:return self.send_json({'error':str(error)},400)
         if self.path == '/cellular-automata-config.json':
             from pack_dashboard import automata_config
             try:return self.send_json(automata_config(PREVIEW))
@@ -154,6 +163,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             body = json.loads(self.rfile.read(length))
             if not isinstance(body, dict):
                 raise ValueError("Expected a JSON object")
+            if self.path == '/api/animation-config':
+                from animation_config_store import save
+                if length>16384:raise ValueError('Animation settings too large')
+                return self.send_json(save(body))
             if self.path in ('/api/workspace','/api/workspace/recovery'):
                 from workspace_store import save,recovery,Conflict
                 try:

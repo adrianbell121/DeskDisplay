@@ -1,0 +1,111 @@
+{
+  "_comments": {
+    "usage": "Shared board and browser settings for Lava Lounge, Warp Drive, Jellyfish Disco and Firework Party. Use the board dashboard Animation settings to save live changes without reflashing. This file supplies firmware defaults. All colors use #RRGGBB.",
+    "lava": {
+      "speed": "Number 0..4. Multiplies blob motion and palette cycling speed; 0 freezes both.",
+      "cycle_seconds": "Number 0..300 animation seconds per lava palette cycle. 0 keeps the palette fixed; actual cycle time is divided by speed.",
+      "count": "Integer 2..8. Number of blobs blending together in the lava lamp.",
+      "size": "Number 4..14 pixels. Base blob radius; larger values make fuller, more connected blobs.",
+      "wobble": "Number 0..16 pixels. Side-to-side travel of each blob; 0 keeps its horizontal position fixed.",
+      "threshold": "Number 0.5..4. Higher values make blobs smaller and more separated; lower values blend them together.",
+      "background": "Hex #RRGGBB. Backdrop visible between the lava blobs.",
+      "color": "Hex #RRGGBB. First color used to shade the lava blobs.",
+      "secondary": "Hex #RRGGBB. Second color blended with the first across the lava blobs.",
+      "highlight": "Hex #RRGGBB. Subtle bright rim around the lava blobs."
+    },
+    "warp": {
+      "speed": "Number 0..4. Multiplies star travel, tunnel rotation and palette cycling speed; 0 freezes all three.",
+      "cycle_seconds": "Number 0..300 animation seconds per star palette cycle. 0 keeps each star's palette fixed; actual cycle time is divided by speed.",
+      "count": "Integer 8..128. Number of stars travelling through the tunnel; some may be outside the screen.",
+      "spread": "Number 12..48 pixels. Tunnel width at the far end; larger values spread stars farther from the center.",
+      "trail": "Number 0..8. Star streak length multiplier; 0 draws points without streaks.",
+      "twist": "Number -2..2 radians per animation second. Tunnel rotation; negative reverses it and 0 stops rotation.",
+      "background": "Hex #RRGGBB. Space behind the star tunnel.",
+      "color": "Hex #RRGGBB. First star color in the tunnel palette.",
+      "secondary": "Hex #RRGGBB. Second star color blended across the tunnel palette.",
+      "highlight": "Hex #RRGGBB. Bright tips on stars approaching the viewer."
+    },
+    "jellyfish": {
+      "speed": "Number 0..4. Multiplies jellyfish bobbing, blinking, tentacle motion, bubbles and palette cycling; 0 freezes them.",
+      "cycle_seconds": "Number 0..300 animation seconds per jellyfish palette cycle. 0 keeps body colors fixed; actual cycle time is divided by speed.",
+      "count": "Integer 1..6. Number of jellyfish arranged across the screen.",
+      "size": "Number 3..9 pixels. Base radius of each jellyfish bell; individual bells vary slightly.",
+      "tentacles": "Integer 2..6. Number of waving tentacles on each jellyfish.",
+      "tentacle_length": "Integer 4..22 pixels. Length of each tentacle below the bell.",
+      "sway": "Number 0..6 pixels. Tentacle swing near the tips; 0 makes them straight.",
+      "bubbles": "Integer 0..32. Number of rising bubbles; 0 hides bubbles.",
+      "background": "Hex #RRGGBB. Water behind the jellyfish and bubbles.",
+      "color": "Hex #RRGGBB. First jellyfish body color.",
+      "secondary": "Hex #RRGGBB. Second body color, also used to tint the bubbles.",
+      "highlight": "Hex #RRGGBB. Bell shine and bright parts of the eyes.",
+      "ink": "Hex #RRGGBB. Dark eye details, closed eyelids and smile."
+    },
+    "fireworks": {
+      "speed": "Number 0..4. Multiplies rocket launches, bursts and palette cycling speed; 0 freezes them.",
+      "cycle_seconds": "Number 0..300 animation seconds per firework palette cycle. 0 stops palette cycling; each new burst can still have a different color. Actual cycle time is divided by speed.",
+      "count": "Integer 1..5. Number of overlapping rocket launch and burst cycles.",
+      "particles": "Integer 8..48. Number of sparks spreading out from each burst.",
+      "burst_seconds": "Number 1.5..8 animation seconds per launch and burst. Actual duration is divided by speed.",
+      "size": "Number 8..32 pixels. Base burst reach; larger values spread sparks farther.",
+      "gravity": "Number 0..20 pixels. Downward curve over a burst; 0 keeps sparks on straight paths.",
+      "trail": "Integer 0..5. Trailing sparks behind each burst particle; 0 draws only the leading sparks.",
+      "background": "Hex #RRGGBB. Night sky behind the fireworks.",
+      "color": "Hex #RRGGBB. First color used for rockets and bursts.",
+      "secondary": "Hex #RRGGBB. Second color blended through the firework palette.",
+      "highlight": "Hex #RRGGBB. Rocket tips and the bright start of each burst."
+    }
+  },
+  "lava": {
+    "speed": 0.8,
+    "background": "#10051f",
+    "color": "#ff3aa8",
+    "secondary": "#ffbb45",
+    "highlight": "#fff2dc",
+    "cycle_seconds": 28,
+    "count": 5,
+    "size": 8,
+    "wobble": 11,
+    "threshold": 1.6
+  },
+  "warp": {
+    "speed": 1.1,
+    "background": "#030514",
+    "color": "#4aeaff",
+    "secondary": "#c96aff",
+    "highlight": "#ffffff",
+    "cycle_seconds": 18,
+    "count": 88,
+    "spread": 26,
+    "trail": 4,
+    "twist": 0.2
+  },
+  "jellyfish": {
+    "speed": 0.8,
+    "background": "#040c24",
+    "color": "#ff72d2",
+    "secondary": "#51f5e0",
+    "highlight": "#ffffff",
+    "ink": "#201335",
+    "cycle_seconds": 24,
+    "count": 4,
+    "size": 6,
+    "tentacles": 4,
+    "tentacle_length": 13,
+    "sway": 2.5,
+    "bubbles": 15
+  },
+  "fireworks": {
+    "speed": 0.9,
+    "background": "#080519",
+    "color": "#ff58a5",
+    "secondary": "#ffe374",
+    "highlight": "#ffffff",
+    "cycle_seconds": 20,
+    "count": 4,
+    "particles": 32,
+    "burst_seconds": 3.8,
+    "size": 26,
+    "gravity": 8,
+    "trail": 3
+  }
+}

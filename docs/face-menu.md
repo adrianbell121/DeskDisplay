@@ -1,5 +1,26 @@
 # Board face menu
 
+Open the board dashboard at <http://deskdisplay.local/> while connected to the
+same local network. Its numeric IP address also continues to work.
+
+## Live animation settings
+
+On the board dashboard, click **Settings** on an animation's menu card, or open
+an editable animation face. The **Animation settings** panel provides every
+cellular automata, flock, lava, warp, jellyfish, and fireworks config value,
+with ranges, explanations, color pickers, and dropdowns.
+
+**Save to board** validates and applies changes immediately, restarts the active
+simulation, and saves them across power cycles. No reflash is needed. Settings
+are shared by all faces using that animation; the two cellular faces share
+their common settings. **Open saved settings** discards the draft and reloads
+the board's current values. Stale browser saves are rejected.
+
+**Save JSON file** exports all animation settings. **Open JSON file** accepts
+that export or an existing standalone config file for the selected animation.
+Review imported values, then click **Save to board** to apply them. Firmware JSON
+files now supply initial defaults; saved board settings take precedence.
+
 Open the board's Wi-Fi dashboard. Its **BOOT button menu** lists the faces saved
 for playback, with a **Showing now** indicator. Tap BOOT to advance through them.
 
@@ -9,7 +30,8 @@ for playback, with a **Showing now** indicator. Tap BOOT to advance through them
 - Drag cards to change the button order, or use the arrow buttons with a keyboard.
 - **Remove** takes an entry out of playback and retains its editable library design.
 - The built-in selector can add Island, Ribbon clock, Cellular automata, Diagnostics,
-  or Reverse Life clock.
+  Reverse Life clock, Neon Flock, Lava Lounge, Warp Drive, Jellyfish Disco,
+  or Firework Party. See [playful faces](playful-faces.md) for configuration.
 
 Menu changes save immediately. The first entry opens after a restart. At least
 one entry must remain. Editor previews run live, and editable library changes

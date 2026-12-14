@@ -18,7 +18,7 @@ class FakeBoard:
     def request(self, link, command, marker=None, timeout=4):
         self.commands.append(command)
         if command=='status':
-            return 'STATUS scene_version=1\n' if self.failure=='old' else 'STATUS scene_version=2 cellular_automata=1\n'
+            return 'STATUS scene_version=1\n' if self.failure=='old' else 'STATUS scene_version=2 cellular_automata=1 playful_faces=1\n'
         if command.startswith('scene begin '):
             _,_,size,crc=command.split()
             self.size=int(size)
@@ -48,10 +48,22 @@ class SceneTests(unittest.TestCase):
         self.assertTrue(validate_scene(data)['cellularAutomata'])
         with self.assertRaisesRegex(RuntimeError,'cellular-automata'):
             deploy_scene(None,data,lambda *args,**kwargs:'STATUS scene_version=2\n')
-        for index,value in [(8,29),(13,2),(20,1),(22,1)]:
+        for index,value in [(8,34),(13,2),(20,1),(22,1)]:
             bad=bytearray(data);bad[index]=value
             with self.assertRaises(ValueError):validate_scene(bad)
         board=FakeBoard();deploy_scene(None,data,board.request);self.assertTrue(board.committed)
+
+    def test_playful_faces_are_live_layers_and_require_firmware_capability(self):
+        for kind in range(29,34):
+            data=b'FLS2'+struct.pack('<HH',1,0)+struct.pack('<BbbBBBBBHHHH',kind,-3,2,64,48,1,1,12,0,0,0,0)
+            info=validate_scene(data)
+            self.assertTrue(info['playfulFaces']);self.assertFalse(info['cellularAutomata'])
+            with self.assertRaisesRegex(RuntimeError,'playful-faces'):
+                deploy_scene(None,data,lambda *args,**kwargs:'STATUS scene_version=2\n')
+            for index,value in [(8,34),(13,2),(20,1),(22,1)]:
+                bad=bytearray(data);bad[index]=value
+                with self.assertRaises(ValueError):validate_scene(bad)
+            board=FakeBoard();deploy_scene(None,data,board.request);self.assertTrue(board.committed)
 
     def test_custom_date_font_and_malformed_characters(self):
         data=(ROOT/'artifacts/widget-editor-tests/date-font.fls').read_bytes()
@@ -66,7 +78,7 @@ class SceneTests(unittest.TestCase):
 
     def test_cross_language_fixtures_and_transfer(self):
         fixtures=list((ROOT/'artifacts/studio-tests').glob('*.fls'))
-        self.assertEqual(len(fixtures),8,'Run node --test preview/scene.test.cjs first')
+        self.assertEqual(len(fixtures),13,'Run node --test preview/scene.test.cjs first')
         for fixture in fixtures:
             data=fixture.read_bytes()
             info=validate_scene(data)

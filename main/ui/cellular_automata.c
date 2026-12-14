@@ -102,13 +102,29 @@ void cellular_automata_render(cellular_automata_t **state, uint16_t *pixels,
         uint32_t random=esp_random();cellular_automata_switch_engine(s,random&63,(random>>6)&63,(random>>12)&7,now_ms);
     }
     cellular_automata_age(s,now_ms,CA_FADE_AFTER_SECONDS*1000LL,CA_FADE_DURATION_SECONDS*1000LL);
+    const uint64_t *overlay = NULL;
+    if (s->overlay_pending) {
+        unsigned frame = cellular_automata_frame(wall_ms,s->overlay_at_ms,CA_TIME_REVERSE_FRAMES,CA_UPDATE_MS);
+        overlay = s->frames[frame];
+    }
+    const uint32_t rgb = CA_TIME_BORDER_COLOR;
+    const uint16_t border_color = ((rgb >> 8) & 0xf800) | ((rgb >> 5) & 0x7e0) | ((rgb >> 3) & 31);
     for(unsigned dy=0;dy<h;dy++)for(unsigned dx=0;dx<w;dx++){
         int tx=x+(int)dx,ty=y+(int)dy;unsigned sx=(2*dx+1)*64/(2*w),sy=(2*dy+1)*64/(2*h);
         if((unsigned)tx>=64||(unsigned)ty>=64)continue;
-        if((s->cells[sy]>>sx)&1)pixels[ty*64+tx]=cell_color(sx,sy,now_ms+1-s->born[sy*64+sx]);
-        if(s->overlay_pending){unsigned frame=cellular_automata_frame(wall_ms,s->overlay_at_ms,CA_TIME_REVERSE_FRAMES,CA_UPDATE_MS);
-            if(sx>=7&&sx<56&&sy>=25&&sy<38)pixels[ty*64+tx]=0;
-            if((s->frames[frame][sy]>>sx)&1)pixels[ty*64+tx]=cell_color(sx,sy,0);
+        if (overlay) {
+            if (((overlay[sy] >> sx) & 1) && cellular_automata_clock_contains(sx, sy)) {
+                pixels[ty*64+tx] = cell_color(sx, sy, 0);
+                continue;
+            }
+            cellular_border_pixel_t border = cellular_automata_border_pixel(sx, sy,
+                CA_TIME_BORDER_INNER_GAP, CA_TIME_BORDER_WIDTH, CA_TIME_BORDER_OUTER_GAP,
+                CA_TIME_BORDER_CHAMFER, CA_TIME_BORDER_PIXELS);
+            if (border != CELLULAR_BORDER_GAME) {
+                pixels[ty*64+tx] = border == CELLULAR_BORDER_COLOR ? border_color : 0;
+                continue;
+            }
         }
+        if((s->cells[sy]>>sx)&1)pixels[ty*64+tx]=cell_color(sx,sy,now_ms+1-s->born[sy*64+sx]);
     }
 }

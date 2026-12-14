@@ -21,6 +21,14 @@ class LocalServerTests(unittest.TestCase):
         self.assertEqual(data,automata_config(server.PREVIEW))
         self.assertNotIn('_comments',data)
 
+    def test_playful_settings_are_validated_and_served(self):
+        from pack_dashboard import boids_config,fun_config
+        for name,loader in [('boids',boids_config),('fun-faces',fun_config)]:
+            status,data=self.request('/'+name+'-config.json')
+            self.assertEqual(status,200)
+            self.assertEqual(data,loader(server.ROOT))
+            self.assertNotIn('_comments',data)
+
     @classmethod
     def setUpClass(cls):
         cls.httpd=http.server.ThreadingHTTPServer(('127.0.0.1',0),server.Handler)

@@ -10,6 +10,8 @@
 #include "scene_player.h"
 #include "scene_store.h"
 #include "cellular_automata.h"
+#include "boids_face.h"
+#include "fun_faces.h"
 #include "reverse_clock.h"
 #include "desk_ui.h"
 #include "dashboard.h"
@@ -18,11 +20,12 @@
 #include "esp_timer.h"
 #include "lvgl.h"
 
-enum { CLOCK, ISLAND, CUSTOM, AUTOMATA, DIAGNOSTICS, REVERSE, FACE_COUNT, TEST = FACE_COUNT };
-static const char *names[] = {"clock", "island", "custom", "automata", "diagnostics", "reverse", "test"};
+enum { CLOCK, ISLAND, CUSTOM, AUTOMATA, DIAGNOSTICS, REVERSE, BOIDS, LAVA, WARP, JELLYFISH, FIREWORKS, FACE_COUNT, TEST = FACE_COUNT };
+static const char *names[] = {"clock", "island", "custom", "automata", "diagnostics", "reverse", "boids", "lava", "warp", "jellyfish", "fireworks", "test"};
 static int mode = ISLAND;
 static cellular_automata_t *automata;
 static reverse_clock_t *reverse_clock;
+static boids_face_t *boids;
 static int64_t test_until;
 static uint16_t pixels[64 * 64] __attribute__((aligned(4)));
 static lv_obj_t *canvas, *heading, *detail, *footer;
@@ -68,6 +71,17 @@ static void clock_face(const struct tm *t, bool valid, float phase)
     rect(3, 62, 58, 1, rgb(8, 20, 28));
     if (valid) rect(3, 62, (t->tm_sec * 58) / 59, 1, cyan);
 }
+static void playful_clock(const struct tm *t, bool valid)
+{
+    rect(16, 2, 32, 11, rgb(4, 4, 12));
+    if (!valid) { for (int x=18;x<45;x+=7) rect(x,7,4,1,0xffff); return; }
+    unsigned hour=t->tm_hour%12?t->tm_hour%12:12;
+    unsigned values[]={hour/10,hour%10,(unsigned)t->tm_min/10,(unsigned)t->tm_min%10};
+    const int positions[]={18,24,34,40};
+    for(unsigned n=0;n<4;n++)for(int y=0;y<7;y++)for(int x=0;x<5;x++)
+        if(digits[values[n]][y]&(1U<<(4-x)))pixel(positions[n]+x,4+y,0xffff);
+    pixel(31,6,0xffff);pixel(31,9,0xffff);
+}
 static lv_obj_t *label(int y, uint32_t color)
 {
     lv_obj_t *obj = lv_label_create(lv_screen_active());
@@ -98,6 +112,9 @@ static void render(lv_timer_t *timer)
     if (mode == CUSTOM) scene_player_render(pixels, &t, valid, now_us / 1000,(int64_t)frame_time.tv_sec*1000000+frame_time.tv_usec);
     if (mode == AUTOMATA) cellular_automata_render(&automata,pixels,0,0,64,64,rgb(148,231,128),&t,valid,now_us/1000,(int64_t)frame_time.tv_sec*1000+frame_time.tv_usec/1000);
     if (mode == REVERSE) reverse_clock_render(&reverse_clock,pixels,valid,(int64_t)frame_time.tv_sec*1000+frame_time.tv_usec/1000);
+    if (mode == BOIDS) boids_face_render(&boids,pixels,0,0,64,64,now_us/1000);
+    if (mode >= LAVA && mode <= FIREWORKS) fun_faces_render((unsigned)(mode-LAVA),pixels,0,0,64,64,now_us/1000);
+    if (mode >= BOIDS && mode <= FIREWORKS) playful_clock(&t,valid);
     if (mode == DIAGNOSTICS) {
         static char rows[8][32];
         if(now!=last_second){char ip[32]="OFFLINE",zip[6];
@@ -150,7 +167,8 @@ bool desk_ui_mode(const char *name)
     if(!strcmp(name,"next")){desk_ui_next();return true;}
     for (int i = CLOCK; i < FACE_COUNT; i++) if (strcmp(name, names[i]) == 0) {
         if (i == CUSTOM && !scene_player_ready()) return false;
-        if (i == CUSTOM) scene_player_reset_automata();
+        if (i == CUSTOM || mode == CUSTOM) scene_player_reset_simulations();
+        boids_face_free(&boids);
         if (i == AUTOMATA) {free(automata);automata=NULL;}
         if (i == REVERSE) {free(reverse_clock);reverse_clock=NULL;}
         mode = i; last_second = -1; return true;
@@ -160,11 +178,11 @@ bool desk_ui_mode(const char *name)
 void desk_ui_next(void)
 {
     if(scene_store_faces_next())return;
-    desk_ui_mode(mode==AUTOMATA?"diagnostics":mode==DIAGNOSTICS?"reverse":mode==REVERSE?(scene_player_ready()?"custom":"island"):"automata");
+    desk_ui_mode(mode>=AUTOMATA&&mode<FIREWORKS?names[mode+1]:mode==FIREWORKS?(scene_player_ready()?"custom":"island"):"automata");
 }
-void desk_ui_custom_changed(void) { mode = CUSTOM; last_second = -1; }
+void desk_ui_custom_changed(void) { boids_face_free(&boids); mode = CUSTOM; last_second = -1; }
 const char *desk_ui_mode_name(void) { return names[mode]; }
-void desk_ui_test(void) { mode = TEST; test_until = esp_timer_get_time() + 8000000; last_second = -1; }
+void desk_ui_test(void) { boids_face_free(&boids); scene_player_reset_simulations(); mode = TEST; test_until = esp_timer_get_time() + 8000000; last_second = -1; }
 void desk_ui_get_state(desk_ui_state_t *state)
 {
     *state = ui_state;

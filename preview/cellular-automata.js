@@ -1,16 +1,44 @@
 (function(root){
   'use strict';
   const I=typeof module!=='undefined'&&module.exports?require('./island-assets.js'):root.IslandAssets;
+  const borderDefaults=Object.freeze({
+    time_border_inner_gap:2,time_border_width:1,time_border_outer_gap:1,
+    time_border_chamfer:2,time_border_color:'#94e780',time_border_pixels:''
+  });
   let config=typeof module!=='undefined'&&module.exports?require('../cellular-automata-config.json'):null;
+  function validBorderPixels(value){
+    return typeof value==='string'&&(value===''||value.length===64*27&&!/[^012]/.test(value));
+  }
   function configure(value){
+    value={...borderDefaults,...value};
     for(const [key,low,high]of [['time_reverse_frames',0,120],['update_ms',1,60000],['time_hold_seconds',0,59],['clear_every_minutes',1,60],['fade_after_seconds',0,86400],['fade_duration_seconds',1,86400],['switch_engine_spawn_seconds',0,86400]])if(!Number.isInteger(value[key])||value[key]<low||value[key]>high)throw new Error('Invalid cellular automata setting: '+key);
     if(value.time_reverse_frames*value.update_ms+value.time_hold_seconds*1000>60000)throw new Error('Time animation lead-in plus hold must fit within one minute');
     if(60%value.clear_every_minutes||!['none','horizontal','vertical','both'].includes(value.gradient)||!['color','gradient_end_color'].every(key=>/^#[0-9a-f]{6}$/i.test(value[key])))throw new Error('Invalid cellular automata clear interval or colors');
+    const dimensions=['time_border_inner_gap','time_border_width','time_border_outer_gap','time_border_chamfer'];
+    if(dimensions.some(key=>!Number.isInteger(value[key])||value[key]<0||value[key]>7)||
+       value.time_border_inner_gap+value.time_border_width+value.time_border_outer_gap>7||
+       typeof value.time_border_color!=='string'||!/^#[0-9a-f]{6}$/i.test(value.time_border_color)||
+       !validBorderPixels(value.time_border_pixels))throw new Error('Invalid clock overlay border settings');
     config=value;
   }
   if(config)configure(config);
   const states=new WeakMap();
   function create(){return {cells:new Uint8Array(4096),born:new Float64Array(4096),minuteMs:-1,overlayAt:-1,pending:false,seconds:0,spawnedAt:null};}
+  function clockContains(x,y){return x>=7&&x<=55&&y>=25&&y<=37;}
+  function borderPixel(x,y,settings){
+    if(clockContains(x,y))return 1;
+    if(x<0||x>=64||y<18||y>44)return 0;
+    const {time_border_pixels:pixels,time_border_inner_gap:inner,time_border_width:width,
+      time_border_outer_gap:outer,time_border_chamfer:chamfer}=settings;
+    if(pixels)return Number(pixels[(y-18)*64+x]);
+    const dx=Math.max(7-x,x-55),dy=Math.max(25-y,y-37),edge=inner+width;
+    const corner=Math.min(chamfer,edge);
+    // One step in distance adds one pixel on both straight and 45° edges.
+    const distance=corner?Math.max(dx,dy,dx+dy-(edge-corner)):Math.max(dx,dy);
+    if(distance<=inner)return 1;
+    if(distance<=edge)return 2;
+    return distance<=edge+outer?1:0;
+  }
   function clockCells(date){
     const clock=I.raster({islandPart:0,w:49,h:13,color:'#ffffff',secondary:'#ffffff',format:'12',speed:1},0,date);
     const cells=new Uint8Array(4096);
@@ -91,20 +119,26 @@
     const a=parseInt(config.color.slice(1),16),b=parseInt(config.gradient_end_color.slice(1),16);
     const light=Math.max(0,Math.min(1,1-(ageSeconds-config.fade_after_seconds)/config.fade_duration_seconds));
     const rgb=[16,8,0].map(shift=>Math.floor(Math.floor(((a>>shift)&255)*(1-p)+((b>>shift)&255)*p)*light));
-    return [Math.round((rgb[0]>>3)*255/31),Math.round((rgb[1]>>2)*255/63),Math.round((rgb[2]>>3)*255/31),255];
+    return panelColor(rgb);
   }
+  function panelColor([r,g,b]){return [Math.round((r>>3)*255/31),Math.round((g>>2)*255/63),Math.round((b>>3)*255/31),255];}
   function raster(w,seconds,date){
     let state=states.get(w);
     if(!state||seconds<state.seconds){state=create();state.seconds=seconds;states.set(w,state);}
     advance(state,seconds,date);
     const top=overlay(state,date);
+    const borderRgb=parseInt(config.time_border_color.slice(1),16);
+    const borderColor=panelColor([borderRgb>>16,(borderRgb>>8)&255,borderRgb&255]);
     const out=new Uint8ClampedArray(w.w*w.h*4);
     for(let y=0;y<w.h;y++)for(let x=0;x<w.w;x++){
-      const sx=Math.floor((x+.5)*64/w.w),sy=Math.floor((y+.5)*64/w.h),i=sy*64+sx,covered=top&&sx>=7&&sx<56&&sy>=25&&sy<38;
-      if(top?.[i]||state.cells[i]&&!covered)out.set(cellColor(sx,sy,top?.[i]?0:seconds+1-state.born[i]),(y*w.w+x)*4);
-      else if(covered)out.set([0,0,0,255],(y*w.w+x)*4);
+      const sx=Math.floor((x+.5)*64/w.w),sy=Math.floor((y+.5)*64/w.h),i=sy*64+sx,offset=(y*w.w+x)*4;
+      const shade=top?borderPixel(sx,sy,config):0;
+      if(top?.[i]&&clockContains(sx,sy))out.set(cellColor(sx,sy,0),offset);
+      else if(shade===2)out.set(borderColor,offset);
+      else if(shade===1)out[offset+3]=255;
+      else if(state.cells[i])out.set(cellColor(sx,sy,seconds+1-state.born[i]),offset);
     }
     return out;
   }
-  const api={configure,create,clockCells,clockFrames,merge,spawnSwitchEngine,target,overlay,step,age,advance,cellColor,reset,raster};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.CellularAutomata=api;
+  const api={configure,create,clockCells,clockFrames,merge,spawnSwitchEngine,target,overlay,step,age,advance,cellColor,reset,raster,borderDefaults,borderPixel,validBorderPixels};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.CellularAutomata=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

@@ -8,8 +8,11 @@
   const W=typeof module!=='undefined'&&module.exports?require('./scene-weather.js'):root.SceneWeather;
   const B=typeof module!=='undefined'&&module.exports?require('./minute-birds.js'):root.MinuteBirds;
   const C=typeof module!=='undefined'&&module.exports?require('./cellular-automata.js'):root.CellularAutomata;
+  const F=typeof module!=='undefined'&&module.exports?require('./boids.js'):root.Boids;
+  const P=typeof module!=='undefined'&&module.exports?require('./fun-faces.js'):root.FunFaces;
+  const playful=[['boids','Neon Flock'],['lava','Lava Lounge'],['warp','Warp Drive'],['jellyfish','Jellyfish Disco'],['fireworks','Firework Party']];
   const clone=value=>JSON.parse(JSON.stringify(value));
-  const types=['clock','date','seconds','text','box','ellipse','wave','boat','palm','bird','orbit','rain','mountains','moon','flower','fireflies','sprite','weather','forecast','calendar','island','minuteBird','cellularAutomata',...W.kinds];
+  const types=['clock','date','seconds','text','box','ellipse','wave','boat','palm','bird','orbit','rain','mountains','moon','flower','fireflies','sprite','weather','forecast','calendar','island','minuteBird','cellularAutomata',...W.kinds,...playful.map(([type])=>type)];
   const effects=['none','bob','sway','drift','blink','orbit'];
   const palette=['#000000','#edf1da','#b7cfbd','#44c6cb','#126976','#407c59','#a79161','#79583b','#e6b05a','#d4a3d9','#89a7ef','#ef7167','#293c53','#ffffff','#94e780'];
   const num=(n,min,max,fallback)=>typeof n==='number'&&Number.isFinite(n)?Math.max(min,Math.min(max,n)):fallback;
@@ -36,6 +39,7 @@
   }
   function make(type,name,x,y,w,h,extra={}){return cleanWidget({type,name,x,y,w,h,...extra});}
   const templates=[
+    ...playful.map(([type,name])=>make(type,name,0,0,64,64)),
     make('cellularAutomata','Cellular automata',0,0,64,64,{color:'#94e780'}),
     make('clock','Live clock',5,15,54,14),make('date','Live date',17,4,31,5,{color:'#86a59e'}),make('seconds','Seconds track',3,62,58,1,{color:'#44c6cb'}),make('text','Text label',16,10,31,5,{text:'HELLO'}),
     make('wave','Water ribbon',0,49,64,12,{color:'#44c6cb'}),make('boat','Sailboat',41,39,15,17,{color:'#e5e9da',secondary:'#9d6f45'}),make('palm','Palm tree',5,32,22,21,{color:'#42805b',secondary:'#937748'}),make('bird','Flying bird',18,33,9,7,{color:'#9bb9b1'}),
@@ -52,6 +56,8 @@
   function rgb565(col){return ((Math.max(0,Math.min(255,col[0]))>>3)<<11)|((Math.max(0,Math.min(255,col[1]))>>2)<<5)|(Math.max(0,Math.min(255,col[2]))>>3);}
   function expanded(n){return [Math.round((n>>11)*255/31),Math.round(((n>>5)&63)*255/63),Math.round((n&31)*255/31)];}
   function raster(w,seconds,date){
+    if(w.type==='boids')return F.raster(w,seconds,date);
+    if(P.kinds.includes(w.type))return P.raster(w,seconds,date);
     if(w.type==='cellularAutomata')return C.raster(w,seconds,date);
     if(w.type==='minuteBird')return B.raster(w,date);
     if(W.kinds.includes(w.type))return W.raster(w,seconds,date);
@@ -133,6 +139,11 @@
     // Header: FLS2, layer count u16, background u16. Each layer has 16-byte header.
     const chunks=[],header=new Uint8Array(8),hv=new DataView(header.buffer);header.set([70,76,83,50]);const widgets=scene.widgets.filter(w=>w.visible);hv.setUint16(4,widgets.length,true);hv.setUint16(6,rgb565(rgba(scene.background)),true);chunks.push(header);
     for(const w of widgets){
+      const playfulIndex=playful.findIndex(([type])=>type===w.type);
+      if(playfulIndex>=0){
+        if(w.speed!==1||w.effect!=='none'||w.rotation||w.flipX||w.flipY||w.animation?.keys.length)throw new Error('Playful faces run live using their JSON settings; keep speed 1 and extra transforms off.');
+        const b=new Uint8Array(16),v=new DataView(b.buffer);b[0]=29+playfulIndex;v.setInt8(1,w.x);v.setInt8(2,w.y);b[3]=w.w;b[4]=w.h;b[5]=b[6]=1;b[7]=12;chunks.push(b);continue;
+      }
       if(w.type==='cellularAutomata'){
         if(w.speed!==1||w.effect!=='none'||w.rotation||w.flipX||w.flipY||w.animation?.keys.length)throw new Error('Cellular automata runs live at the configured update speed; keep speed 1 and extra transforms off.');
         const b=new Uint8Array(16),v=new DataView(b.buffer);b[0]=28;v.setInt8(1,w.x);v.setInt8(2,w.y);b[3]=w.w;b[4]=w.h;b[5]=b[6]=1;b[7]=12;v.setUint16(8,rgb565(rgba(w.color)),true);chunks.push(b);continue;
@@ -169,5 +180,6 @@
   }
   function boardIsland(){return cleanScene({id:'island-board-v1',name:'Island — board layout',background:'#000000',notes:'Original board spacing. Twelve independent elements. Birds use a repeatable preview pause and random 20–30 second pauses on the board.',widgets:clone(islandWidgets)});}
   function cellularAutomata(){return cleanScene({id:'cellular-automata-v1',name:'Cellular automata',background:'#000000',notes:'Continuous Life with a reverse-time overlay, timed hold and live-cell merge. Settings are in cellular-automata-config.json.',widgets:[{...clone(templates.find(w=>w.type==='cellularAutomata')),id:'cellular-automata-grid'}]});}
-  const api={boardIsland,cellularAutomata,clone,types,effects,palette,templates,uid,cleanWidget,cleanScene,fromLegacy,nativeSize,raster,render,compile,rgb565};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.FaceScene=api;
+  function playfulFaces(){return playful.map(([type,name])=>cleanScene({id:type+'-v1',name,background:'#000000',favorite:true,notes:'Live animation. Edit '+(type==='boids'?'boids-config.json':'fun-faces-config.json')+' for colors and motion; reload Studio and rebuild/flash for the board. The clock and its backing are separate editable layers.',widgets:[{...clone(templates.find(w=>w.type===type)),id:type+'-animation'},make('box','Clock backing',16,2,32,11,{id:type+'-backing',color:'#000000'}),make('clock','Live clock',18,4,27,7,{id:type+'-clock',color:'#f0f6ff',secondary:'#66eaff',font:'block'})]}));}
+  const api={boardIsland,cellularAutomata,playfulFaces,playful,clone,types,effects,palette,templates,uid,cleanWidget,cleanScene,fromLegacy,nativeSize,raster,render,compile,rgb565};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.FaceScene=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

@@ -16,6 +16,7 @@
 #include "freertos/queue.h"
 #include "nvs.h"
 #include "nvs_flash.h"
+#include "mdns.h"
 
 #define APPLY_CONFIG 1U
 #define CONNECT 2U
@@ -118,10 +119,11 @@ esp_err_t board_network_init(void)
     synced=xQueueCreate(1,sizeof(time_t));if(!synced)return ESP_ERR_NO_MEM;
     if((err=esp_netif_init())!=ESP_OK)return err;
     if((err=esp_event_loop_create_default())!=ESP_OK)return err;
-    if(!esp_netif_create_default_wifi_sta())return ESP_FAIL;
+    esp_netif_t *station=esp_netif_create_default_wifi_sta();if(!station)return ESP_FAIL;
+    if((err=esp_netif_set_hostname(station,BOARD_HOSTNAME))!=ESP_OK)return err;
     wifi_init_config_t cfg=WIFI_INIT_CONFIG_DEFAULT();
     // Bound radio buffering so page transfers cannot consume the display's DMA pool.
-    cfg.static_rx_buf_num=6;cfg.dynamic_rx_buf_num=16;cfg.dynamic_tx_buf_num=6;
+    cfg.static_rx_buf_num=6;cfg.dynamic_rx_buf_num=16;cfg.static_tx_buf_num=6;cfg.dynamic_tx_buf_num=6;
     if((err=esp_wifi_init(&cfg))!=ESP_OK)return err;
     // Our single NVS blob stores credentials; avoid a second driver-managed copy.
     if((err=esp_wifi_set_storage(WIFI_STORAGE_RAM))!=ESP_OK)return err;
@@ -132,6 +134,10 @@ esp_err_t board_network_init(void)
     esp_sntp_config_t sntp=ESP_NETIF_SNTP_DEFAULT_CONFIG_MULTIPLE(3,ESP_SNTP_SERVER_LIST("0.pool.ntp.org","1.pool.ntp.org","2.pool.ntp.org"));
     sntp.start=false;sntp.wait_for_sync=false;sntp.sync_cb=on_sync;
     if((err=esp_netif_sntp_init(&sntp))!=ESP_OK)return err;
+    err=mdns_init();
+    if(err==ESP_OK)err=mdns_hostname_set(BOARD_HOSTNAME);
+    if(err==ESP_OK)err=mdns_service_add("Desk Display","_http","_tcp",80,NULL,0);
+    if(err!=ESP_OK){mdns_free();ESP_LOGW("network","Local hostname unavailable: %s",esp_err_to_name(err));}
     if(xTaskCreate(network_worker,"network",6144,NULL,3,&worker)!=pdPASS)return ESP_ERR_NO_MEM;
     xTaskNotify(worker,APPLY_CONFIG,eSetBits);
     return ESP_OK;

@@ -3,11 +3,14 @@
 Custom ESP-IDF 5.5.2 / LVGL 9.3 firmware for a Waveshare ESP32-S3-RGB-Matrix
 (32 MB flash, 16 MB PSRAM) driving one 64 x 64 HUB75 panel.
 
-Two clock faces share the RTC-backed time. The original cyan ribbon clock keeps
+The clock faces share the RTC-backed time. The original cyan ribbon clock keeps
 its layout and animation. The new island face uses a small mixed-case date,
 rounded clock digits with inline AM/PM, two lush coconut palms, a gently bobbing
 white-sailed boat, and tiny birds that leave and return every 20–30 seconds.
-Calendar, weather, and timer integrations are future work.
+Five more live animated faces add Neon Flock (boids), Lava Lounge, Warp Drive,
+Jellyfish Disco, and Firework Party. Colors and motion are adjustable in
+`boids-config.json` and `fun-faces-config.json`; see the
+[playful faces guide](docs/playful-faces.md).
 
 ![Island face](docs/images/island.png)
 
@@ -50,7 +53,12 @@ speaker test. Close the serial monitor before another task uses the USB port.
   and live HH:MM:SS AM/PM. An unavailable ZIP displays -----; leading zeros are kept.
   Without a saved scene, the built-in Island face is used. The game advances every
   250 ms. The time overlay reverses into the next minute, holds five seconds, then
-  merges into the continuously running game. The grid clears every quarter
+  merges into the continuously running game. While the overlay is visible, it has a
+  two-pixel blank inner gap, a one-pixel colored outline with 45° corners, and a
+  one-pixel blank outer gap. In the board dashboard, open **Animation settings →
+  Cellular automata / Reverse Life clock → Clock overlay border** to adjust the
+  gaps, width, chamfer, and color or paint individual pixels. Use **Save to board**
+  to keep the design across restarts. The grid clears every quarter
   hour. Old cells fade after 30 seconds and expire at 150 seconds. Timing and colors
   are in `cellular-automata-config.json` (rebuild/flash after editing).
   `switch_engine_spawn_seconds` adds a randomly placed and oriented switch engine

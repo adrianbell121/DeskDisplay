@@ -128,11 +128,37 @@ test('clock overlay has an opaque backing without permanently hiding the game',(
     const i=y*64+x;assert.equal(image[i*4+3],255);
     if(!mask[i])assert.deepEqual([...image.slice(i*4,i*4+3)],[0,0,0]);
   }
-  assert.equal(image[3],0,'Backing covers only the clock rectangle');
+  assert.equal(image[3],0,'Game is visible beyond the border');
   C.raster(w,5,new Date(date.getTime()+5000));
   const released=C.raster(w,5,new Date(date.getTime()+5000));
-  const gap=mask.findIndex((v,i)=>!v&&i%64>=7&&i%64<56&&i/64>=25&&i/64<38);
+  const gap=mask.findIndex((v,i)=>!v&&i%64>=7&&i%64<56&&Math.floor(i/64)>=25&&Math.floor(i/64)<38);
   assert.equal(released[gap*4+3],0,'Backing disappears after the overlay merges');
+  assert.equal(released[(22*64+30)*4+3],0,'Border disappears after the overlay merges');
+});
+
+test('automatic border has two blank pixels inside, a one-pixel diagonal stroke and one blank pixel outside',()=>{
+  const border=C.borderDefaults;
+  assert.deepEqual(Object.fromEntries(Object.keys(border).map(key=>[key,standard[key]])),border);
+  const sample=points=>points.map(([x,y])=>C.borderPixel(x,y,border));
+  assert.deepEqual(sample([[30,25],[30,24],[30,23],[30,22],[30,21],[30,20]]),[1,1,1,2,1,0]);
+  assert.deepEqual(sample([[4,25],[4,24],[5,23],[6,22],[7,22]]),[2,2,2,2,2]);
+  assert.deepEqual(sample([[5,24],[4,23],[4,22],[3,22]]),[1,1,0,0]);
+  assert.equal(C.borderPixel(4,22,{...border,time_border_chamfer:0}),2);
+});
+
+test('custom border colors, blanks and revealed pixels use the full-resolution painting during the hold',()=>{
+  const pixels=Array(64*27).fill('0');
+  pixels[20]='2';pixels[21]='1';pixels[22]='0';pixels[(25-18)*64+7]='2';
+  const w=S.cellularAutomata().widgets[0],date=new Date(2026,10,9,12,34);
+  try{
+    C.configure({...standard,time_border_color:'#ff0000',time_border_pixels:pixels.join('')});
+    const frame=C.raster(w,0,date),color=(x,y)=>[...frame.slice((y*64+x)*4,(y*64+x)*4+4)];
+    assert.deepEqual(color(20,18),[255,0,0,255]);
+    assert.deepEqual(color(21,18),[0,0,0,255]);
+    assert.deepEqual(color(22,18),[0,0,0,0]);
+    assert.equal(C.borderPixel(7,25,{...standard,time_border_pixels:pixels.join('')}),1);
+    assert.deepEqual(color(30,22),[0,0,0,0],'Painting replaces the generated outline');
+  }finally{C.configure(standard);}
 });
 
 test('continuous life fades after 30 seconds, expires at 150, and death resets age',()=>{
@@ -157,7 +183,7 @@ test('config supports solid, horizontal, vertical and two-axis gradients',()=>{
 
 test('config rejects invalid timing, clear intervals and color values',()=>{
   const original=require('../cellular-automata-config.json');
-  for(const change of [{time_reverse_frames:-1},{time_reverse_frames:121},{time_reverse_frames:120,update_ms:60000},{update_ms:0},{fade_duration_seconds:0},{clear_every_minutes:7},{color:'green'},{gradient:'diagonal'},{switch_engine_spawn_seconds:-1},{switch_engine_spawn_seconds:86401},{switch_engine_spawn_seconds:1.5},{switch_engine_spawn_seconds:true}])assert.throws(()=>C.configure({...original,...change}),/Invalid|fit within/);
+  for(const change of [{time_reverse_frames:-1},{time_reverse_frames:121},{time_reverse_frames:120,update_ms:60000},{update_ms:0},{fade_duration_seconds:0},{clear_every_minutes:7},{color:'green'},{gradient:'diagonal'},{switch_engine_spawn_seconds:-1},{switch_engine_spawn_seconds:86401},{switch_engine_spawn_seconds:1.5},{switch_engine_spawn_seconds:true},{time_border_width:7},{time_border_color:'red'},{time_border_chamfer:8},{time_border_pixels:'2'.repeat(1727)},{time_border_pixels:'2'.repeat(1727)+'3'}])assert.throws(()=>C.configure({...original,...change}),/Invalid|fit within/);
 });
 
 test('scene stays procedural on upload and rejects unsupported movement',()=>{

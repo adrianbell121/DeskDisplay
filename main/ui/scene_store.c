@@ -34,7 +34,7 @@ static face_menu_entry_t *faces;
 static unsigned face_count;
 static atomic_int face_index;
 static uint32_t menu_crc;
-static const char *face_modes[]={"custom","clock","island","automata","diagnostics","reverse"};
+static const char *face_modes[]={"custom","clock","island","automata","diagnostics","reverse","boids","lava","warp","jellyfish","fireworks"};
 typedef struct { uint32_t magic, sequence, size, crc; } record_t;
 static uint32_t crc32(const uint8_t *data, size_t size)
 {
@@ -242,8 +242,8 @@ esp_err_t scene_store_faces_update(const char *json,size_t size)
     cJSON_ArrayForEach(item,items){
         cJSON *id=cJSON_GetObjectItemCaseSensitive(item,"id"),*name=cJSON_GetObjectItemCaseSensitive(item,"name"),*mode=cJSON_GetObjectItemCaseSensitive(item,"mode"),*scene=cJSON_GetObjectItemCaseSensitive(item,"scene");
         if(!cJSON_IsString(id)||!strlen(id->valuestring)||strlen(id->valuestring)>80||!cJSON_IsString(name)||!strlen(name->valuestring)||strlen(name->valuestring)>240||!cJSON_IsString(mode))goto done;
-        unsigned kind=0;while(kind<6&&strcmp(mode->valuestring,face_modes[kind]))kind++;
-        if(kind==6||(kind?(scene&&(!cJSON_IsString(scene)||scene->valuestring[0])):(!cJSON_IsString(scene)||(strlen(scene->valuestring)&1)||strlen(scene->valuestring)>SCENE_MAX_BYTES*2)))goto done;
+        unsigned kind=0;while(kind<sizeof(face_modes)/sizeof(face_modes[0])&&strcmp(mode->valuestring,face_modes[kind]))kind++;
+        if(kind==sizeof(face_modes)/sizeof(face_modes[0])||(kind?(scene&&(!cJSON_IsString(scene)||scene->valuestring[0])):(!cJSON_IsString(scene)||(strlen(scene->valuestring)&1)||strlen(scene->valuestring)>SCENE_MAX_BYTES*2)))goto done;
         length+=12+strlen(id->valuestring)+strlen(name->valuestring)+(kind?0:strlen(scene->valuestring)/2);
         if(length>FACE_MENU_MAX_BYTES){err=ESP_ERR_INVALID_SIZE;goto done;}
     }

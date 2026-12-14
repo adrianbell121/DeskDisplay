@@ -16,10 +16,50 @@ void cellular_automata_render(cellular_automata_t **state, uint16_t *pixels,
                              int x, int y, unsigned w, unsigned h, uint16_t color,
                              const struct tm *time, bool valid, int64_t now_ms, int64_t wall_ms);
 
+enum {
+    CELLULAR_CLOCK_LEFT = 7, CELLULAR_CLOCK_RIGHT = 55,
+    CELLULAR_CLOCK_TOP = 25, CELLULAR_CLOCK_BOTTOM = 37,
+    CELLULAR_BORDER_TOP = 18, CELLULAR_BORDER_BOTTOM = 44,
+};
+
+typedef enum {
+    CELLULAR_BORDER_GAME, CELLULAR_BORDER_BLANK, CELLULAR_BORDER_COLOR,
+} cellular_border_pixel_t;
+
+static inline bool cellular_automata_clock_contains(int x, int y)
+{
+    return x >= CELLULAR_CLOCK_LEFT && x <= CELLULAR_CLOCK_RIGHT &&
+           y >= CELLULAR_CLOCK_TOP && y <= CELLULAR_CLOCK_BOTTOM;
+}
+
+static inline cellular_border_pixel_t cellular_automata_border_pixel(
+    int x, int y, int inner, int width, int outer, int chamfer, const char *painted)
+{
+    if (cellular_automata_clock_contains(x, y)) return CELLULAR_BORDER_BLANK;
+    if (x < 0 || x >= 64 || y < CELLULAR_BORDER_TOP || y > CELLULAR_BORDER_BOTTOM) return CELLULAR_BORDER_GAME;
+    if (painted[0]) return painted[(y - CELLULAR_BORDER_TOP) * 64 + x] - '0';
+
+    int dx = CELLULAR_CLOCK_LEFT - x, dy = CELLULAR_CLOCK_TOP - y;
+    if (x - CELLULAR_CLOCK_RIGHT > dx) dx = x - CELLULAR_CLOCK_RIGHT;
+    if (y - CELLULAR_CLOCK_BOTTOM > dy) dy = y - CELLULAR_CLOCK_BOTTOM;
+    int distance = dx > dy ? dx : dy;
+    int edge = inner + width;
+    int corner = chamfer < edge ? chamfer : edge;
+    if (corner > 0) {
+        // Limit the diagonal distance as well as both axis distances for 45° corners.
+        int diagonal = dx + dy - (edge - corner);
+        if (diagonal > distance) distance = diagonal;
+    }
+    if (distance <= inner) return CELLULAR_BORDER_BLANK;
+    if (distance <= edge) return CELLULAR_BORDER_COLOR;
+    if (distance <= edge + outer) return CELLULAR_BORDER_BLANK;
+    return CELLULAR_BORDER_GAME;
+}
+
 static inline void cellular_automata_clock(uint64_t rows[64],const uint64_t clock[13])
 {
     memset(rows,0,64*sizeof(*rows));
-    for(unsigned y=0;y<13;y++)rows[25+y]=clock[y]<<7;
+    for(unsigned y=0;y<13;y++)rows[CELLULAR_CLOCK_TOP+y]=clock[y]<<CELLULAR_CLOCK_LEFT;
 }
 
 static inline void cellular_automata_merge(cellular_automata_t *s,const uint64_t overlay[64],int64_t now_ms)

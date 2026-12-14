@@ -191,11 +191,17 @@
               "calendar",
               "island",
               "minuteBird",
+              "cellularAutomata",
               "weatherSun",
               "weatherClouds",
               "weatherRain",
               "weatherSnow",
-              "weatherLightning"
+              "weatherLightning",
+              "boids",
+              "lava",
+              "warp",
+              "jellyfish",
+              "fireworks"
             ]
           },
           "x": {
@@ -780,11 +786,17 @@
                       "calendar",
                       "island",
                       "minuteBird",
+                      "cellularAutomata",
                       "weatherSun",
                       "weatherClouds",
                       "weatherRain",
                       "weatherSnow",
-                      "weatherLightning"
+                      "weatherLightning",
+                      "boids",
+                      "lava",
+                      "warp",
+                      "jellyfish",
+                      "fireworks"
                     ]
                   },
                   "x": {

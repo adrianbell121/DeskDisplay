@@ -25,7 +25,14 @@ def capture(link):
     raise AssertionError('Incomplete framebuffer capture')
 
 def clock_frames(local):
-    code="const C=require('./preview/cellular-automata.js'),[h,m]=process.argv.slice(1).map(Number);console.log(JSON.stringify(C.clockFrames(new Date(2026,0,1,h,m)).map(f=>Array.from(f,(_,i)=>f[i]?i:-1).filter(i=>i>=0))));"
+    code="""
+const C=require('./preview/cellular-automata.js'),[h,m]=process.argv.slice(1).map(Number);
+console.log(JSON.stringify(C.clockFrames(new Date(2026,0,1,h,m)).map(frame=>
+    Array.from(frame.keys()).filter(i=>{
+        const x=i%64,y=Math.floor(i/64);
+        return frame[i]&&x>=7&&x<=55&&y>=25&&y<=37;
+    }))));
+"""
     return json.loads(subprocess.run(['node','-e',code,str(local.hour),str(local.minute)],cwd=ROOT,check=True,capture_output=True,text=True).stdout)
 
 def raw_cells(rows):return [int(row[i:i+4],16) for row in rows for i in range(0,256,4)]

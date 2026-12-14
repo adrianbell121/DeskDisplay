@@ -2,7 +2,11 @@
 #include "dashboard_assets.h"
 #include "scene_store.h"
 #include "face_menu.h"
+#include "animation_config.h"
+#include "desk_ui.h"
+#include "esp_lvgl_port.h"
 #include "weather.h"
+#include "network.h"
 #include "diagnostics_face.h"
 #include "esp_http_server.h"
 #include "esp_partition.h"
@@ -20,6 +24,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <time.h>
 #include <inttypes.h>
 
@@ -37,7 +42,7 @@ static int64_t dirty_at;
 static bool scene_dirty;
 static esp_err_t save_error;
 static httpd_handle_t server;
-typedef struct {const char *json;size_t size;esp_err_t result;SemaphoreHandle_t done;} menu_job_t;
+typedef struct {const char *json;size_t size;bool config;esp_err_t result;SemaphoreHandle_t done;} menu_job_t;
 static QueueHandle_t menu_jobs;
 static char postal[6]="-----";
 static portMUX_TYPE postal_mux=portMUX_INITIALIZER_UNLOCKED;
@@ -58,7 +63,7 @@ static void *json_alloc(size_t size){return heap_caps_malloc(size,MALLOC_CAP_SPI
 static uint32_t crc32(const void *ptr,size_t size){const uint8_t *p=ptr;uint32_t crc=0xffffffff;for(size_t i=0;i<size;i++){crc^=p[i];for(int j=0;j<8;j++)crc=(crc>>1)^(0xedb88320U&-(crc&1U));}return ~crc;}
 static void address(char *out,size_t size){esp_netif_ip_info_t ip={0};esp_netif_t *net=esp_netif_get_handle_from_ifkey("WIFI_STA_DEF");if(net)esp_netif_get_ip_info(net,&ip);snprintf(out,size,IPSTR,IP2STR(&ip.ip));}
 void dashboard_address(char *out,size_t size){address(out,size);}
-static bool host_ok(httpd_req_t *req){char host[80],ip[32],with_port[40];address(ip,sizeof(ip));snprintf(with_port,sizeof(with_port),"%s:80",ip);return httpd_req_get_hdr_value_str(req,"Host",host,sizeof(host))==ESP_OK&&(!strcmp(host,ip)||!strcmp(host,with_port));}
+static bool host_ok(httpd_req_t *req){char host[80],ip[32],with_port[40];address(ip,sizeof(ip));snprintf(with_port,sizeof(with_port),"%s:80",ip);return httpd_req_get_hdr_value_str(req,"Host",host,sizeof(host))==ESP_OK&&(!strcmp(host,ip)||!strcmp(host,with_port)||!strcasecmp(host,BOARD_HOSTNAME ".local")||!strcasecmp(host,BOARD_HOSTNAME ".local:80"));}
 static bool write_ok(httpd_req_t *req){char origin[100],wanted[100],host[80],tag[8];if(!host_ok(req)||httpd_req_get_hdr_value_str(req,"Host",host,sizeof(host))!=ESP_OK)return false;snprintf(wanted,sizeof(wanted),"http://%s",host);return httpd_req_get_hdr_value_str(req,"Origin",origin,sizeof(origin))==ESP_OK&&!strcmp(origin,wanted)&&httpd_req_get_hdr_value_str(req,"X-Face-Lab",tag,sizeof(tag))==ESP_OK&&!strcmp(tag,"1");}
 static esp_err_t json_reply(httpd_req_t *req,const char *json){httpd_resp_set_type(req,"application/json");httpd_resp_set_hdr(req,"Cache-Control","no-store");httpd_resp_set_hdr(req,"X-Content-Type-Options","nosniff");size_t length=strlen(json);for(size_t at=0;at<length;at+=1024){size_t n=length-at;if(n>1024)n=1024;if(httpd_resp_send_chunk(req,json+at,n)!=ESP_OK)return ESP_FAIL;}return httpd_resp_send_chunk(req,NULL,0);}
 static esp_err_t error(httpd_req_t *req,const char *status,const char *message){httpd_resp_set_status(req,status);return json_reply(req,message);}
@@ -82,7 +87,7 @@ static esp_err_t save_workspace(void){
 static void saver(void *arg){
  for(;;){
   menu_job_t *job;
-  if(xQueueReceive(menu_jobs,&job,pdMS_TO_TICKS(250))==pdTRUE){job->result=scene_store_faces_update(job->json,job->size);xSemaphoreGive(job->done);}
+  if(xQueueReceive(menu_jobs,&job,pdMS_TO_TICKS(250))==pdTRUE){job->result=job->config?animation_config_save(job->json):scene_store_faces_update(job->json,job->size);xSemaphoreGive(job->done);}
   xSemaphoreTake(mutex,portMAX_DELAY);
   if(dirty_at&&esp_timer_get_time()-dirty_at>=2000000){
    save_error=save_workspace();if(save_error==ESP_OK&&scene_dirty)save_error=scene_store_save_live();
@@ -91,14 +96,15 @@ static void saver(void *arg){
   xSemaphoreGive(mutex);
  }
 }
-static esp_err_t save_menu(const char *json,size_t size){
- menu_job_t job={.json=json,.size=size,.done=xSemaphoreCreateBinary()},*pointer=&job;
+static esp_err_t save_menu(const char *json,size_t size,bool config){
+ menu_job_t job={.json=json,.size=size,.config=config,.done=xSemaphoreCreateBinary()},*pointer=&job;
  if(!job.done)return ESP_ERR_NO_MEM;
  xQueueSend(menu_jobs,&pointer,portMAX_DELAY);xSemaphoreTake(job.done,portMAX_DELAY);vSemaphoreDelete(job.done);return job.result;
 }
 static esp_err_t get(httpd_req_t *req){
  if(!host_ok(req))return error(req,"403 Forbidden","{\"error\":\"Use the clock's own network address\"}");
  if(!strcmp(req->uri,"/api/capabilities"))return json_reply(req,"{\"ai\":false,\"sceneVersion\":2,\"boardHosted\":true,\"faceMenuVersion\":1,\"workspaceLimit\":1048576}");
+ if(!strcmp(req->uri,"/api/animation-config")){char *json=animation_config_json();if(!json)return error(req,"503 Service Unavailable","{\"error\":\"Settings unavailable\"}");esp_err_t err=json_reply(req,json);free(json);return err;}
  if(!strcmp(req->uri,"/api/faces")){char *json=scene_store_faces_json();if(!json)return error(req,"503 Service Unavailable","{\"error\":\"Face menu is unavailable\"}");esp_err_t err=json_reply(req,json);free(json);return err;}
  if(!strcmp(req->uri,"/api/workspace")){xSemaphoreTake(mutex,portMAX_DELAY);esp_err_t err=json_reply(req,workspace?workspace:"{\"revision\":0,\"state\":null}");xSemaphoreGive(mutex);return err;}
  if(!strcmp(req->uri,"/api/status")){
@@ -115,14 +121,21 @@ static esp_err_t get(httpd_req_t *req){
 }
 static esp_err_t post(httpd_req_t *req){
  if(!write_ok(req))return error(req,"403 Forbidden","{\"error\":\"Open this clock's dashboard to make changes\"}");
+ bool is_config=!strcmp(req->uri,"/api/animation-config");
  bool is_scene=!strcmp(req->uri,"/api/scene"),is_workspace=!strcmp(req->uri,"/api/workspace"),is_faces=!strcmp(req->uri,"/api/faces"),is_select=!strcmp(req->uri,"/api/faces/select");
- if(!is_scene&&!is_workspace&&!is_faces&&!is_select)return error(req,"404 Not Found","{\"error\":\"Unknown route\"}");
- char *p=body(req,is_scene?262144:is_faces?FACE_MENU_MAX_BYTES*2+32768:is_select?1024:WORKSPACE_LIMIT);if(!p)return error(req,"400 Bad Request","{\"error\":\"Invalid body or size limit exceeded\"}");
- if(is_faces||is_select){
+ if(!is_config&&!is_scene&&!is_workspace&&!is_faces&&!is_select)return error(req,"404 Not Found","{\"error\":\"Unknown route\"}");
+ char *p=body(req,is_config?16384:is_scene?262144:is_faces?FACE_MENU_MAX_BYTES*2+32768:is_select?1024:WORKSPACE_LIMIT);if(!p)return error(req,"400 Bad Request","{\"error\":\"Invalid body or size limit exceeded\"}");
+ if(is_config||is_faces||is_select){
   esp_err_t err;
-  if(is_faces)err=save_menu(p,req->content_len+1);
+  if(is_config||is_faces)err=save_menu(p,req->content_len+1,is_config);
   else{cJSON *root=cJSON_ParseWithLength(p,req->content_len+1),*id=cJSON_GetObjectItemCaseSensitive(root,"id");err=cJSON_IsString(id)?scene_store_faces_select(id->valuestring):ESP_ERR_INVALID_ARG;cJSON_Delete(root);}
   free(p);
+  if(is_config){
+   if(err==ESP_ERR_INVALID_ARG)return error(req,"400 Bad Request","{\"error\":\"Invalid animation setting or timing combination. Previous settings kept.\"}");
+   if(err==ESP_ERR_INVALID_STATE)return error(req,"409 Conflict","{\"error\":\"Settings changed. Open saved settings before retrying.\"}");
+   if(err!=ESP_OK)return error(req,"503 Service Unavailable","{\"error\":\"Could not save settings. Previous settings kept.\"}");
+   char *json=animation_config_json();if(!json)return ESP_FAIL;esp_err_t result=json_reply(req,json);free(json);return result;
+  }
   if(err==ESP_ERR_INVALID_STATE)return error(req,"409 Conflict","{\"error\":\"Face menu changed in another browser. Reload the menu and retry.\"}");
   if(err==ESP_ERR_INVALID_ARG||err==ESP_ERR_INVALID_SIZE||err==ESP_ERR_NOT_FOUND)return error(req,"400 Bad Request","{\"error\":\"Invalid face menu, missing face, or menu capacity exceeded. Keep 1–32 faces.\"}");
   if(err!=ESP_OK)return error(req,"503 Service Unavailable","{\"error\":\"Could not save or show the face menu. The previous menu was kept.\"}");
@@ -141,6 +154,8 @@ static esp_err_t post(httpd_req_t *req){
 }
 esp_err_t dashboard_init(void){
  cJSON_Hooks hooks={.malloc_fn=json_alloc,.free_fn=free};cJSON_InitHooks(&hooks);
+ if(!lvgl_port_lock(2000))return ESP_ERR_TIMEOUT;
+ animation_config_init();desk_ui_mode(desk_ui_mode_name());lvgl_port_unlock();
  mutex=xSemaphoreCreateMutex();if(!mutex)return ESP_ERR_NO_MEM;
  partition=esp_partition_find_first(ESP_PARTITION_TYPE_DATA,ESP_PARTITION_SUBTYPE_ANY,"workspace");if(!partition||partition->size<2*SLOT_SIZE)return ESP_ERR_NOT_FOUND;
  for(int i=0;i<2;i++){record_t h;if(esp_partition_read(partition,i*SLOT_SIZE,&h,sizeof(h))!=ESP_OK||h.magic!=MAGIC||h.size<1||h.size>WORKSPACE_LIMIT||h.revision<=revision)continue;

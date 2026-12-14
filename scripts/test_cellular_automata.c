@@ -15,8 +15,41 @@ static unsigned population(const cellular_automata_t *s)
 {
     unsigned n=0;for(unsigned y=0;y<64;y++)for(unsigned x=0;x<64;x++)n+=(unsigned)((s->cells[y]>>x)&1);return n;
 }
+
+static void test_clock_border(void)
+{
+    const cellular_border_pixel_t center_column[] = {
+        CELLULAR_BORDER_GAME, CELLULAR_BORDER_BLANK, CELLULAR_BORDER_COLOR,
+        CELLULAR_BORDER_BLANK, CELLULAR_BORDER_BLANK, CELLULAR_BORDER_BLANK,
+    };
+    for (unsigned i=0; i<sizeof(center_column)/sizeof(*center_column); i++) {
+        assert(cellular_automata_border_pixel(31,20+i,2,1,1,2,"")==center_column[i]);
+        assert(cellular_automata_border_pixel(31,42-i,2,1,1,2,"")==center_column[i]);
+    }
+    for (int i=0; i<3; i++) {
+        assert(cellular_automata_border_pixel(4+i,24-i,2,1,1,2,"")==CELLULAR_BORDER_COLOR);
+        assert(cellular_automata_border_pixel(58-i,38+i,2,1,1,2,"")==CELLULAR_BORDER_COLOR);
+    }
+    assert(cellular_automata_border_pixel(5,22,2,1,1,2,"")==CELLULAR_BORDER_BLANK);
+    assert(cellular_automata_border_pixel(4,22,2,1,1,2,"")==CELLULAR_BORDER_GAME);
+    assert(cellular_automata_border_pixel(4,22,2,1,1,0,"")==CELLULAR_BORDER_COLOR);
+    assert(cellular_automata_border_pixel(6,31,0,0,0,7,"")==CELLULAR_BORDER_GAME);
+
+    char painted[64*(CELLULAR_BORDER_BOTTOM-CELLULAR_BORDER_TOP+1)+1];
+    memset(painted,'0',sizeof(painted)-1);
+    painted[sizeof(painted)-1]='\0';
+    painted[0]='2';
+    painted[sizeof(painted)-2]='1';
+    assert(cellular_automata_border_pixel(0,18,2,1,1,2,painted)==CELLULAR_BORDER_COLOR);
+    assert(cellular_automata_border_pixel(63,44,2,1,1,2,painted)==CELLULAR_BORDER_BLANK);
+    assert(cellular_automata_border_pixel(31,22,2,1,1,2,painted)==CELLULAR_BORDER_GAME);
+    assert(cellular_automata_border_pixel(31,25,2,1,1,2,painted)==CELLULAR_BORDER_BLANK);
+    assert(cellular_automata_border_pixel(0,17,2,1,1,2,painted)==CELLULAR_BORDER_GAME);
+}
+
 int main(void)
 {
+    test_clock_border();
     cellular_automata_t s={0},initial;
     for(unsigned i=0;i<100;i++)cellular_automata_step(&s);
     assert(population(&s)==0);

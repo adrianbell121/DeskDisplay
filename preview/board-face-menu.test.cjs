@@ -5,6 +5,12 @@ test('the separate reverse clock is a fourth playable face',()=>{
   const faces=M.upsert(sample(),{id:'builtin:reverse',name:'Reverse Life clock',mode:'reverse'});
   assert.equal(faces.length,4);assert.equal(faces[3].mode,'reverse');assert.deepEqual(faces.slice(0,3),sample());
 });
+test('all five playful built-ins can be added without changing saved entries',()=>{
+  let faces=sample();
+  for(const mode of ['boids','lava','warp','jellyfish','fireworks'])faces=M.upsert(faces,{id:'builtin:'+mode,name:mode,mode});
+  assert.equal(faces.length,8);assert.deepEqual(faces.slice(0,3),sample());
+  assert.deepEqual(faces.slice(3).map(f=>f.mode),['boids','lava','warp','jellyfish','fireworks']);
+});
 test('drag ordering works in both directions without modifying the saved snapshot',()=>{
   const initial=sample(),before=JSON.stringify(initial);
   assert.deepEqual(M.reorder(initial,'island','life').map(f=>f.id),['life','island','diag']);
